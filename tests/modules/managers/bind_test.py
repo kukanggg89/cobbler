@@ -438,6 +438,13 @@ def test_cname_records_scoped_to_matching_forward_zone(
         pytest.param("192.168.1.200", True, id="ip_address"),
         pytest.param("bmc.zone1.example.com", False, id="hostname"),
         pytest.param("", False, id="unset"),
+        # socket.inet_aton accepts all of the following, but none of them is a valid IPv4 address for a zone file.
+        pytest.param("192.168.1.200 junk", False, id="trailing_garbage"),
+        pytest.param(
+            "192.168.1.200\n@ IN TXT injected", False, id="zone_record_injection"
+        ),
+        pytest.param("3232235976", False, id="integer_notation"),
+        pytest.param("0xc0.168.1.200", False, id="hex_notation"),
     ],
 )
 def test_bind_manage_ipmi_uses_power_address_option(
@@ -495,6 +502,7 @@ def test_bind_manage_ipmi_uses_power_address_option(
     zone_lines = open("/var/lib/named/zone1.example.com").readlines()
     has_ipmi_record = any("myhost-ipmi" in line for line in zone_lines)
     assert has_ipmi_record == expect_ipmi_record, zone_lines
+    assert not any("injected" in line for line in zone_lines), zone_lines
     if expect_ipmi_record:
         assert_zone_has(
             "/var/lib/named/zone1.example.com",
